@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <NavisworksVersion Condition="'$(NavisworksVersion)' == ''">2027</NavisworksVersion>
+
+    <TargetFrameworks Condition="'$(NavisworksVersion)' == '2024'">net48</TargetFrameworks>
+    <TargetFrameworks Condition="'$(NavisworksVersion)' != '2024'">net8.0-windows</TargetFrameworks>
+
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Platforms>x64</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>RevitElementIdTool</AssemblyName>
+    <RootNamespace>RevitElementIdTool</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(NavisworksVersion)\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <NavisworksInstallDir>C:\Program Files\Autodesk\Navisworks Manage $(NavisworksVersion)\</NavisworksInstallDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Autodesk.Navisworks.Api">
+      <HintPath>$(NavisworksInstallDir)Autodesk.Navisworks.Api.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Autodesk.Navisworks.Controls">
+      <HintPath>$(NavisworksInstallDir)Autodesk.Navisworks.Controls.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="adwindows">
+      <HintPath>$(NavisworksInstallDir)adwindows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
