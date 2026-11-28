@@ -1,0 +1,154 @@
+<UserControl x:Class="RevitElementIdTool.RevitElementIdPaneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#F7F8FA"
+             FontFamily="Segoe UI"
+             FontSize="12.5">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+        <StackPanel>
+
+            <!-- SECTION 1: SELECTION -> SHOW & COPY -->
+            <Border Background="White"
+                    BorderBrush="#DCE1E7"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12"
+                    Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="Selected Element ID"
+                                   FontWeight="SemiBold"
+                                   FontSize="13.5"
+                                   Foreground="#1F2937"
+                                   DockPanel.Dock="Left"
+                                   VerticalAlignment="Center"/>
+                        <CheckBox x:Name="LiveSyncCheckBox"
+                                  Content="Live Sync"
+                                  IsChecked="True"
+                                  DockPanel.Dock="Right"
+                                  VerticalAlignment="Center"
+                                  Checked="LiveSyncCheckBox_Changed"
+                                  Unchecked="LiveSyncCheckBox_Changed"
+                                  ToolTip="Automatically read Element ID when selection changes in Navisworks"/>
+                    </DockPanel>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox x:Name="ExtractedIdTextBox"
+                                 Grid.Column="0"
+                                 IsReadOnly="True"
+                                 Text=""
+                                 FontFamily="Consolas"
+                                 FontSize="14"
+                                 FontWeight="Bold"
+                                 Foreground="#111827"
+                                 Background="#F3F4F6"
+                                 BorderBrush="#CBD5E1"
+                                 Padding="8,6"
+                                 VerticalContentAlignment="Center"
+                                 Margin="0,0,6,0"/>
+
+                        <Button x:Name="CopyIdButton"
+                                Grid.Column="1"
+                                Content="Copy ID"
+                                Click="CopyIdButton_Click"
+                                Padding="12,6"
+                                Background="#2563EB"
+                                Foreground="White"
+                                BorderThickness="0"
+                                FontWeight="SemiBold"
+                                Cursor="Hand"/>
+                    </Grid>
+
+                    <Button x:Name="GetIdButton"
+                            Content="Get ID from Current Selection"
+                            Click="GetIdButton_Click"
+                            Padding="10,6"
+                            Background="#EEF2FF"
+                            Foreground="#1E40AF"
+                            BorderBrush="#C7D2FE"
+                            BorderThickness="1"
+                            FontWeight="SemiBold"
+                            Cursor="Hand"
+                            Margin="0,0,0,8"/>
+
+                    <TextBlock x:Name="CopyFeedbackTextBlock"
+                               Text=""
+                               Foreground="#059669"
+                               FontWeight="SemiBold"
+                               FontSize="11.5"
+                               Margin="0,0,0,4"/>
+
+                    <Border Background="#F9FAFB"
+                            BorderBrush="#E5E7EB"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="8">
+                        <StackPanel>
+                            <TextBlock Text="Element Info"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="#6B7280"
+                                       Margin="0,0,0,2"/>
+                            <TextBlock x:Name="ElementSummaryTextBlock"
+                                       Text="No Revit element selected."
+                                       TextWrapping="Wrap"
+                                       Foreground="#374151"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- SECTION 2: SEARCH BY ELEMENT ID -> SELECT & ZOOM -->
+            <Border Background="White"
+                    BorderBrush="#DCE1E7"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12">
+                <StackPanel>
+                    <TextBlock Text="Find &amp; Zoom by Element ID"
+                               FontWeight="SemiBold"
+                               FontSize="13.5"
+                               Foreground="#1F2937"
+                               Margin="0,0,0,4"/>
+
+                    <TextBlock Text="Enter one or more comma-separated IDs (e.g. 482910 or 482910, 482955):"
+                               FontSize="11.5"
+                               Foreground="#6B7280"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,8"/>
+
+                    <TextBox x:Name="SearchIdTextBox"
+                             FontFamily="Consolas"
+                             FontSize="13"
+                             Padding="8,6"
+                             BorderBrush="#CBD5E1"
+                             KeyDown="SearchIdTextBox_KeyDown"
+                             Margin="0,0,0,8"/>
+
+                    <Button x:Name="SearchAndZoomButton"
+                            Content="Search &amp; Zoom"
+                            Click="SearchAndZoomButton_Click"
+                            Padding="10,7"
+                            Background="#0F766E"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontWeight="SemiBold"
+                            Cursor="Hand"
+                            Margin="0,0,0,8"/>
+
+                    <TextBlock x:Name="SearchStatusTextBlock"
+                               Text="Ready."
+                               TextWrapping="Wrap"
+                               FontSize="12"
+                               Foreground="#4B5563"/>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
