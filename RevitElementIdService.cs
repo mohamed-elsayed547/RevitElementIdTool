@@ -178,7 +178,6 @@ namespace RevitElementIdTool
                 return new ElementSearchResult(matchedCollection, parsedIds, new List<string>(), parsedIds);
             }
 
-            // Single-pass Navisworks Search across all requested IDs for maximum performance
             Search search = BuildBatchElementIdSearch(parsedIds);
             ModelItemCollection? hits = search.FindAll(doc, false);
 
