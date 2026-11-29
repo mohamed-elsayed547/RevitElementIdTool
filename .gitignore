@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+package_stage/
+setup_output/
+*.zip
+*.user
