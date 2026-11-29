@@ -7,11 +7,45 @@ using Autodesk.Navisworks.Api;
 
 namespace RevitElementIdTool
 {
-    public sealed record ExtractedElementInfo(
-        ModelItem SourceItem,
-        string ElementId,
-        string DisplayName,
-        string CategoryName);
+    public sealed class ExtractedElementInfo
+    {
+        public ModelItem SourceItem { get; }
+        public string ElementId { get; }
+        public string DisplayName { get; }
+        public string CategoryName { get; }
+
+        public ExtractedElementInfo(
+            ModelItem sourceItem,
+            string elementId,
+            string displayName,
+            string categoryName)
+        {
+            SourceItem = sourceItem;
+            ElementId = elementId;
+            DisplayName = displayName;
+            CategoryName = categoryName;
+        }
+    }
+
+    public sealed class ElementSearchResult
+    {
+        public ModelItemCollection Matches { get; }
+        public List<string> RequestedIds { get; }
+        public List<string> FoundIds { get; }
+        public List<string> MissingIds { get; }
+
+        public ElementSearchResult(
+            ModelItemCollection matches,
+            List<string> requestedIds,
+            List<string> foundIds,
+            List<string> missingIds)
+        {
+            Matches = matches;
+            RequestedIds = requestedIds;
+            FoundIds = foundIds;
+            MissingIds = missingIds;
+        }
+    }
 
     public static class RevitElementIdService
     {
@@ -42,18 +76,42 @@ namespace RevitElementIdTool
                     ? item.DisplayName
                     : sourceNode?.DisplayName ?? "(Unnamed Item)";
 
-                string category = sourceNode?.PropertyCategories?
-                    .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.DisplayName))?
-                    .DisplayName ?? "Model Item";
+                string category = GetRevitCategoryOrFirstTab(sourceNode ?? item);
 
                 results.Add(new ExtractedElementInfo(
-                    SourceItem: item,
-                    ElementId: elementId ?? string.Empty,
-                    DisplayName: displayName,
-                    CategoryName: category));
+                    sourceItem: item,
+                    elementId: elementId ?? string.Empty,
+                    displayName: displayName,
+                    categoryName: category));
             }
 
             return results;
+        }
+
+        private static string GetRevitCategoryOrFirstTab(ModelItem node)
+        {
+            if (node == null || node.IsDisposed) return "Model Item";
+
+            PropertyCategory? itemTab = node.PropertyCategories?
+                .FirstOrDefault(c => string.Equals(c.DisplayName, "Item", StringComparison.OrdinalIgnoreCase)
+                                  || string.Equals(c.Name, "LcOaNode", StringComparison.OrdinalIgnoreCase));
+
+            if (itemTab != null)
+            {
+                DataProperty? typeProp = itemTab.Properties?
+                    .FirstOrDefault(p => string.Equals(p.DisplayName, "Type", StringComparison.OrdinalIgnoreCase)
+                                      || string.Equals(p.DisplayName, "Layer", StringComparison.OrdinalIgnoreCase));
+
+                string? typeVal = typeProp?.Value != null ? FormatVariantValue(typeProp.Value) : null;
+                if (!string.IsNullOrWhiteSpace(typeVal))
+                {
+                    return typeVal!;
+                }
+            }
+
+            return node.PropertyCategories?
+                .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.DisplayName) && !IsElementIdCategory(c))?
+                .DisplayName ?? "Model Item";
         }
 
         private static (string? ElementId, ModelItem? SourceNode) FindElementIdInHierarchy(ModelItem startItem)
@@ -110,78 +168,92 @@ namespace RevitElementIdTool
             };
         }
 
-        public static ModelItemCollection FindByElementIds(Document doc, string rawInput, out List<string> parsedIds)
+        public static ElementSearchResult FindByElementIds(Document doc, string rawInput)
         {
-            parsedIds = ParseCommaSeparatedIds(rawInput);
+            List<string> parsedIds = ParseCommaSeparatedIds(rawInput);
             var matchedCollection = new ModelItemCollection();
 
             if (doc == null || doc.ActiveSheet == null || parsedIds.Count == 0)
             {
-                return matchedCollection;
+                return new ElementSearchResult(matchedCollection, parsedIds, new List<string>(), parsedIds);
             }
 
+            // Single-pass Navisworks Search across all requested IDs for maximum performance
+            Search search = BuildBatchElementIdSearch(parsedIds);
+            ModelItemCollection? hits = search.FindAll(doc, false);
+
             var seenItems = new HashSet<ModelItem>();
+            var foundIdSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string rawId in parsedIds)
+            if (hits != null)
             {
-                Search search = BuildElementIdSearch(rawId);
-                ModelItemCollection? hits = search.FindAll(doc, false);
-
-                if (hits == null) continue;
-
                 foreach (ModelItem hit in hits)
                 {
-                    if (hit != null && !hit.IsDisposed && seenItems.Add(hit))
+                    if (hit == null || hit.IsDisposed || !seenItems.Add(hit)) continue;
+
+                    matchedCollection.Add(hit);
+                    var (extractedId, _) = FindElementIdInHierarchy(hit);
+                    if (!string.IsNullOrWhiteSpace(extractedId))
                     {
-                        matchedCollection.Add(hit);
+                        foundIdSet.Add(extractedId!);
                     }
                 }
             }
 
-            return matchedCollection;
+            List<string> foundIds = parsedIds.Where(id => foundIdSet.Contains(id)).ToList();
+            List<string> missingIds = parsedIds.Where(id => !foundIdSet.Contains(id)).ToList();
+
+            return new ElementSearchResult(matchedCollection, parsedIds, foundIds, missingIds);
         }
 
-        private static Search BuildElementIdSearch(string idText)
+        private static Search BuildBatchElementIdSearch(IEnumerable<string> idTexts)
         {
             var search = new Search();
             search.Selection.SelectAll();
             search.Locations = SearchLocations.DescendantsAndSelf;
 
-            var idConditions = new List<SearchCondition>
-            {
-                SearchCondition.HasPropertyByDisplayName("Element ID", "Value")
-                    .EqualValue(VariantData.FromDisplayString(idText)),
+            var allConditions = new List<SearchCondition>();
 
-                SearchCondition.HasPropertyByName("LcRevitElementId", "LcOaNat64AttributeValue")
-                    .EqualValue(VariantData.FromDisplayString(idText))
-            };
-
-            if (long.TryParse(idText, NumberStyles.Integer, CultureInfo.InvariantCulture, out long longVal))
+            foreach (string idText in idTexts)
             {
-                idConditions.Add(
+                allConditions.Add(
                     SearchCondition.HasPropertyByDisplayName("Element ID", "Value")
-                        .EqualValue(VariantData.FromInt64(longVal)));
+                        .EqualValue(VariantData.FromDisplayString(idText)));
 
-                idConditions.Add(
+                allConditions.Add(
                     SearchCondition.HasPropertyByName("LcRevitElementId", "LcOaNat64AttributeValue")
-                        .EqualValue(VariantData.FromInt64(longVal)));
+                        .EqualValue(VariantData.FromDisplayString(idText)));
 
-                if (longVal is >= int.MinValue and <= int.MaxValue)
+                if (long.TryParse(idText, NumberStyles.Integer, CultureInfo.InvariantCulture, out long longVal))
                 {
-                    int intVal = (int)longVal;
-                    idConditions.Add(
+                    allConditions.Add(
                         SearchCondition.HasPropertyByDisplayName("Element ID", "Value")
-                            .EqualValue(VariantData.FromInt32(intVal)));
+                            .EqualValue(VariantData.FromInt64(longVal)));
+
+                    allConditions.Add(
+                        SearchCondition.HasPropertyByName("LcRevitElementId", "LcOaNat64AttributeValue")
+                            .EqualValue(VariantData.FromInt64(longVal)));
+
+                    if (longVal is >= int.MinValue and <= int.MaxValue)
+                    {
+                        int intVal = (int)longVal;
+                        allConditions.Add(
+                            SearchCondition.HasPropertyByDisplayName("Element ID", "Value")
+                                .EqualValue(VariantData.FromInt32(intVal)));
+                    }
                 }
             }
 
-            SearchCondition combined = idConditions[0];
-            for (int i = 1; i < idConditions.Count; i++)
+            if (allConditions.Count > 0)
             {
-                combined = combined.Or(idConditions[i]);
+                SearchCondition combined = allConditions[0];
+                for (int i = 1; i < allConditions.Count; i++)
+                {
+                    combined = combined.Or(allConditions[i]);
+                }
+                search.SearchConditions.Add(combined);
             }
 
-            search.SearchConditions.Add(combined);
             return search;
         }
 
@@ -191,7 +263,7 @@ namespace RevitElementIdTool
                 return new List<string>();
 
             return rawInput
-                .Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                .Split(new[] { ',', ';', '\n', '\r', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(s => s.Trim())
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
