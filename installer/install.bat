@@ -1,51 +1,48 @@
 @echo off
 setlocal EnableDelayedExpansion
 
+:: Check for Administrator privileges
 net session >nul 2>&1
-if %errorlevel% neq 0 (
+if %errorLevel% neq 0 (
     echo Requesting Administrator privileges...
     powershell -Command "Start-Process '%~f0' -Verb RunAs"
     exit /b
 )
 
-set "PLUGIN_FOLDER=RevitElementIdDockPane.ADSK"
-set "INSTALLED=0"
+set "SCRIPT_DIR=%~dp0"
+set "PLUGIN_NAME=RevitElementIdTool"
+set "INSTALLED_COUNT=0"
 
-echo ========================================================
-echo   Installing Revit Element ID Tool for Navisworks
-echo ========================================================
+echo ======================================================
+echo   Installing Revit Element ID Tool (2024 - 2027)
+echo ======================================================
 echo.
 
 for %%Y in (2024 2025 2026 2027) do (
-    set "SRC_DLL=%~dp0%%Y\RevitElementIdTool.dll"
-
-    for %%P in ("Navisworks Manage" "Navisworks Simulate") do (
-        set "NW_PLUGINS=%ProgramData%\Autodesk\%%~P %%Y\Plugins"
-        set "DEST_DIR=!NW_PLUGINS!\%PLUGIN_FOLDER%"
-
-        if exist "!NW_PLUGINS!" (
-            if exist "!SRC_DLL!" (
-                if not exist "!DEST_DIR!" mkdir "!DEST_DIR!"
-                copy /Y "!SRC_DLL!" "!DEST_DIR!\RevitElementIdTool.dll" >nul
+    if exist "%SCRIPT_DIR%%%Y\%PLUGIN_NAME%.dll" (
+        for %%P in ("Navisworks Manage %%Y" "Navisworks Simulate %%Y") do (
+            set "APP_DIR=C:\Program Files\Autodesk\%%~P"
+            if exist "!APP_DIR!" (
+                set "TARGET_DIR=%ProgramData%\Autodesk\%%~P\Plugins\%PLUGIN_NAME%"
+                if not exist "!TARGET_DIR!" mkdir "!TARGET_DIR!"
+                copy /Y "%SCRIPT_DIR%%%Y\%PLUGIN_NAME%.dll" "!TARGET_DIR!\" >nul
                 if !errorlevel! equ 0 (
-                    echo [OK] %%~P %%Y -^> Installed successfully.
-                    set /a INSTALLED+=1
+                    echo [OK] Installed for %%~P
+                    set /a INSTALLED_COUNT+=1
                 ) else (
-                    echo [ERROR] %%~P %%Y -^> Copy failed.
+                    echo [ERROR] Failed to copy to !TARGET_DIR!
                 )
-            ) else (
-                echo [SKIP] DLL for %%Y not found in package.
             )
         )
     )
 )
 
 echo.
-if !INSTALLED! equ 0 (
-    echo [INFO] No compatible Navisworks 2024-2027 installation found.
+if %INSTALLED_COUNT% equ 0 (
+    echo No matching Autodesk Navisworks 2024-2027 installations were found.
 ) else (
-    echo Done! Installed for !INSTALLED! Navisworks product(s).
-    echo Open Navisworks ^> Home / View ^> Windows ^> Revit Element ID.
+    echo Installation complete! Installed for %INSTALLED_COUNT% Navisworks product(s).
+    echo Restart Navisworks and open "Revit Element ID" from the Tool Add-ins tab.
 )
 
 echo.
