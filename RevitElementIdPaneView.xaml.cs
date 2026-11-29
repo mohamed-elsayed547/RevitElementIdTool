@@ -85,7 +85,7 @@ namespace RevitElementIdTool
                 }
                 catch
                 {
-                    // Ignore if document was already disposed
+                    // Document may already be disposed on close
                 }
                 _subscribedDoc = null;
             }
