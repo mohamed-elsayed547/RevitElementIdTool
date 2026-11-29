@@ -10,7 +10,7 @@ namespace RevitElementIdTool
 {
     public partial class RevitElementIdPaneView : System.Windows.Controls.UserControl
     {
-        private bool _isSubscribed;
+        private Document? _subscribedDoc;
 
         public RevitElementIdPaneView()
         {
@@ -21,13 +21,25 @@ namespace RevitElementIdTool
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            Autodesk.Navisworks.Api.Application.ActiveDocumentChanged += OnActiveDocumentChanged;
             UpdateSelectionSubscription();
             RefreshFromCurrentSelection();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
+            Autodesk.Navisworks.Api.Application.ActiveDocumentChanged -= OnActiveDocumentChanged;
             UnsubscribeSelectionChanged();
+        }
+
+        private void OnActiveDocumentChanged(object? sender, EventArgs e)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                UnsubscribeSelectionChanged();
+                UpdateSelectionSubscription();
+                RefreshFromCurrentSelection();
+            });
         }
 
         private void LiveSyncCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -53,23 +65,30 @@ namespace RevitElementIdTool
 
         private void SubscribeSelectionChanged()
         {
-            if (_isSubscribed) return;
             Document? doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
             if (doc == null) return;
 
+            if (ReferenceEquals(_subscribedDoc, doc)) return;
+
+            UnsubscribeSelectionChanged();
             doc.CurrentSelection.Changed += OnCurrentSelectionChanged;
-            _isSubscribed = true;
+            _subscribedDoc = doc;
         }
 
         private void UnsubscribeSelectionChanged()
         {
-            if (!_isSubscribed) return;
-            Document? doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
-            if (doc != null)
+            if (_subscribedDoc != null)
             {
-                doc.CurrentSelection.Changed -= OnCurrentSelectionChanged;
+                try
+                {
+                    _subscribedDoc.CurrentSelection.Changed -= OnCurrentSelectionChanged;
+                }
+                catch
+                {
+                    // Ignore if document was already disposed
+                }
+                _subscribedDoc = null;
             }
-            _isSubscribed = false;
         }
 
         private void OnCurrentSelectionChanged(object? sender, EventArgs e)
@@ -118,12 +137,12 @@ namespace RevitElementIdTool
                     : $"Element ID: {first.ElementId}";
 
                 ElementSummaryTextBlock.Text =
-                    $"Name: {first.DisplayName}\nCategory: {first.CategoryName}\n{idStatus}";
+                    $"Name: {first.DisplayName}\nType / Tab: {first.CategoryName}\n{idStatus}";
             }
             else
             {
                 ElementSummaryTextBlock.Text =
-                    $"Selected items: {extracted.Count} | Extracted IDs: {ids.Count}";
+                    $"Selected items: {extracted.Count} | Unique IDs: {ids.Count}";
             }
         }
 
@@ -167,6 +186,14 @@ namespace RevitElementIdTool
             ExecuteSearchAndZoom();
         }
 
+        private void ClearSearchButton_Click(object sender, RoutedEventArgs e)
+        {
+            SearchIdTextBox.Text = string.Empty;
+            SearchStatusTextBlock.Foreground = System.Windows.Media.Brushes.DimGray;
+            SearchStatusTextBlock.Text = "Ready.";
+            SearchIdTextBox.Focus();
+        }
+
         private void ExecuteSearchAndZoom()
         {
             Document? doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
@@ -185,24 +212,33 @@ namespace RevitElementIdTool
                 return;
             }
 
-            ModelItemCollection matches = RevitElementIdService.FindByElementIds(doc, query, out List<string> parsedIds);
+            ElementSearchResult result = RevitElementIdService.FindByElementIds(doc, query);
 
-            if (matches.Count > 0)
+            if (result.Matches.Count > 0)
             {
-                doc.CurrentSelection.CopyFrom(matches);
+                doc.CurrentSelection.CopyFrom(result.Matches);
                 doc.ActiveView?.FocusOnCurrentSelection();
 
-                ExtractedIdTextBox.Text = string.Join(", ", parsedIds);
+                ExtractedIdTextBox.Text = string.Join(", ", result.FoundIds);
 
-                SearchStatusTextBlock.Foreground = System.Windows.Media.Brushes.SeaGreen;
-                SearchStatusTextBlock.Text = matches.Count == 1
-                    ? "Found 1 element — selected and zoomed."
-                    : $"Found {matches.Count} elements — selected and zoomed.";
+                if (result.MissingIds.Count == 0)
+                {
+                    SearchStatusTextBlock.Foreground = System.Windows.Media.Brushes.SeaGreen;
+                    SearchStatusTextBlock.Text = result.Matches.Count == 1
+                        ? "Found 1 element — selected and zoomed."
+                        : $"Found {result.Matches.Count} elements — selected and zoomed.";
+                }
+                else
+                {
+                    SearchStatusTextBlock.Foreground = System.Windows.Media.Brushes.DarkOrange;
+                    SearchStatusTextBlock.Text =
+                        $"Found {result.Matches.Count} element(s). Missing IDs: {string.Join(", ", result.MissingIds)}";
+                }
             }
             else
             {
                 SearchStatusTextBlock.Foreground = System.Windows.Media.Brushes.Crimson;
-                SearchStatusTextBlock.Text = $"Element ID not found ({string.Join(", ", parsedIds)}).";
+                SearchStatusTextBlock.Text = $"Element ID not found ({string.Join(", ", result.RequestedIds)}).";
             }
         }
     }
