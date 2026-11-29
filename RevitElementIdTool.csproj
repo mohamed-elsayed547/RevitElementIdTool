@@ -18,7 +18,10 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <NavisworksInstallDir>C:\Program Files\Autodesk\Navisworks Manage $(NavisworksVersion)\</NavisworksInstallDir>
+    <NavisworksManageDir>C:\Program Files\Autodesk\Navisworks Manage $(NavisworksVersion)\</NavisworksManageDir>
+    <NavisworksSimulateDir>C:\Program Files\Autodesk\Navisworks Simulate $(NavisworksVersion)\</NavisworksSimulateDir>
+    <NavisworksInstallDir Condition="Exists('$(NavisworksManageDir)Autodesk.Navisworks.Api.dll')">$(NavisworksManageDir)</NavisworksInstallDir>
+    <NavisworksInstallDir Condition="'$(NavisworksInstallDir)' == '' And Exists('$(NavisworksSimulateDir)Autodesk.Navisworks.Api.dll')">$(NavisworksSimulateDir)</NavisworksInstallDir>
   </PropertyGroup>
 
   <ItemGroup>
