@@ -116,7 +116,7 @@
                                Foreground="#1F2937"
                                Margin="0,0,0,4"/>
 
-                    <TextBlock Text="Enter one or more comma-separated IDs (e.g. 482910 or 482910, 482955):"
+                    <TextBlock Text="Enter one or more IDs separated by commas or spaces (e.g. 482910, 482955):"
                                FontSize="11.5"
                                Foreground="#6B7280"
                                TextWrapping="Wrap"
@@ -130,16 +130,36 @@
                              KeyDown="SearchIdTextBox_KeyDown"
                              Margin="0,0,0,8"/>
 
-                    <Button x:Name="SearchAndZoomButton"
-                            Content="Search &amp; Zoom"
-                            Click="SearchAndZoomButton_Click"
-                            Padding="10,7"
-                            Background="#0F766E"
-                            Foreground="White"
-                            BorderThickness="0"
-                            FontWeight="SemiBold"
-                            Cursor="Hand"
-                            Margin="0,0,0,8"/>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="SearchAndZoomButton"
+                                Grid.Column="0"
+                                Content="Search &amp; Zoom"
+                                Click="SearchAndZoomButton_Click"
+                                Padding="10,7"
+                                Background="#0F766E"
+                                Foreground="White"
+                                BorderThickness="0"
+                                FontWeight="SemiBold"
+                                Cursor="Hand"
+                                Margin="0,0,6,0"/>
+
+                        <Button x:Name="ClearSearchButton"
+                                Grid.Column="1"
+                                Content="Clear"
+                                Click="ClearSearchButton_Click"
+                                Padding="12,7"
+                                Background="#F3F4F6"
+                                Foreground="#374151"
+                                BorderBrush="#CBD5E1"
+                                BorderThickness="1"
+                                FontWeight="SemiBold"
+                                Cursor="Hand"/>
+                    </Grid>
 
                     <TextBlock x:Name="SearchStatusTextBlock"
                                Text="Ready."
