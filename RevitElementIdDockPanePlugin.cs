@@ -11,7 +11,7 @@ namespace RevitElementIdTool
         ToolTip = "Extract, copy, and zoom to Revit Element IDs")]
     [DockPanePlugin(
         width: 320,
-        height: 440,
+        height: 460,
         FixedSize = false,
         AutoScroll = true)]
     public class RevitElementIdDockPanePlugin : DockPanePlugin
